@@ -1,0 +1,10 @@
+{
+  "name": "valohai-metrics",
+  "version": "1.0.0",
+  "description": "Print metrics as JSON so Valohai tracks them, and read them back",
+  "author": "Valohai",
+  "license": "Apache-2.0",
+  "skills": [
+    "SKILL.md"
+  ]
+}

@@ -1,13 +1,20 @@
 {
   "name": "valohai-skills",
-  "description": "Valohai skills for AI coding agents - migrate and configure ML projects on Valohai",
+  "description": "Valohai skills for AI coding agents - set up, configure, run and debug ML projects on Valohai",
   "author": { "name": "Valohai" },
   "plugins": [
     { "name": "valohai-yaml-step", "source": "./valohai-yaml-step" },
-    { "name": "valohai-migrate-parameters", "source": "./valohai-migrate-parameters" },
-    { "name": "valohai-migrate-metrics", "source": "./valohai-migrate-metrics" },
-    { "name": "valohai-migrate-data", "source": "./valohai-migrate-data" },
-    { "name": "valohai-project-run", "source": "./valohai-project-run" },
-    { "name": "valohai-design-pipelines", "source": "./valohai-design-pipelines" }
+    { "name": "valohai-parameters", "source": "./valohai-parameters" },
+    { "name": "valohai-metrics", "source": "./valohai-metrics" },
+    { "name": "valohai-data", "source": "./valohai-data" },
+    { "name": "valohai-project-setup", "source": "./valohai-project-setup" },
+    { "name": "valohai-design-pipelines", "source": "./valohai-design-pipelines" },
+    { "name": "valohai-cli-agent-usage", "source": "./valohai-cli-agent-usage" },
+    { "name": "valohai-run", "source": "./valohai-run" },
+    { "name": "valohai-debug", "source": "./valohai-debug" },
+    { "name": "valohai-experiment", "source": "./valohai-experiment" },
+    { "name": "valohai-evaluate", "source": "./valohai-evaluate" },
+    { "name": "valohai-operate", "source": "./valohai-operate" },
+    { "name": "valohai-migrate-project", "source": "./valohai-migrate-project" }
   ]
 }

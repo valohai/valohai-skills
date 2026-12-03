@@ -1,19 +1,28 @@
 # Valohai Agent Skills
 
-A collection of [Agent Skills](https://agentskills.io/specification) for migrating ML codebases to [Valohai](https://valohai.com), the MLOps platform.
+A collection of [Agent Skills](https://agentskills.io/specification) for working with [Valohai](https://valohai.com), the MLOps platform.
 
-These skills give AI coding agents (Claude Code, GitHub Copilot, Cursor, etc.) the knowledge to help users migrate their existing ML projects to Valohai with minimal code changes.
+These skills give AI coding agents (Claude Code, GitHub Copilot, Cursor, etc.) the knowledge to set up a Valohai project, write its configuration, run and debug jobs, run experiments, and compare models, using `valohai.yaml` and the `vh` CLI.
 
 ## Skills
 
-| Skill | Description |
-|-------|-------------|
-| [`valohai-migrate-parameters`](./valohai-migrate-parameters/) | Convert hardcoded values to Valohai-managed parameters with argparse + YAML |
-| [`valohai-migrate-metrics`](./valohai-migrate-metrics/) | Add JSON-based metrics tracking for experiment comparison and visualization |
-| [`valohai-migrate-data`](./valohai-migrate-data/) | Migrate data loading/saving to Valohai's input/output system |
-| [`valohai-yaml-step`](./valohai-yaml-step/) | Create `valohai.yaml` step definitions with Docker images, commands, and configuration |
-| [`valohai-project-run`](./valohai-project-run/) | Set up Valohai projects and run executions/pipelines via the CLI |
-| [`valohai-design-pipelines`](./valohai-design-pipelines/) | Analyze ML projects and design multi-step Valohai pipelines |
+The skills follow the stages of an ML project.
+
+| Stage | Skill | Description |
+|-------|-------|-------------|
+| Onboard | [`valohai-project-setup`](./valohai-project-setup/) | Install the CLI, log in, create or link a project, and connect a Git repository |
+| Onboard | [`valohai-migrate-project`](./valohai-migrate-project/) | The order of work for moving an existing ML project onto Valohai |
+| Data | [`valohai-data`](./valohai-data/) | Read data through inputs, save results as outputs, and find existing files and aliases |
+| Author | [`valohai-yaml-step`](./valohai-yaml-step/) | Create `valohai.yaml` step definitions with Docker images, commands, and configuration |
+| Author | [`valohai-parameters`](./valohai-parameters/) | Define parameters and wire them into code with argparse + YAML |
+| Author | [`valohai-metrics`](./valohai-metrics/) | Print metrics as JSON so Valohai tracks them, and read them back |
+| Author | [`valohai-design-pipelines`](./valohai-design-pipelines/) | Analyze ML projects and design multi-step Valohai pipelines |
+| Run | [`valohai-run`](./valohai-run/) | Start, follow and stop executions, pipelines and tasks, and collect their outputs |
+| Debug | [`valohai-debug`](./valohai-debug/) | Find out why an execution, pipeline or task failed, hangs or gave the wrong result |
+| Experiment | [`valohai-experiment`](./valohai-experiment/) | Run parameter sweeps, compare the metrics of many runs, and search for better parameters |
+| Evaluate | [`valohai-evaluate`](./valohai-evaluate/) | Compare models on the same test data, trace their lineage, and record the chosen one |
+| Operate | [`valohai-operate`](./valohai-operate/) | See what is running, stop and clean up runs, check usage, and manage environment variables |
+| All stages | [`valohai-cli-agent-usage`](./valohai-cli-agent-usage/) | Drive the `vh` CLI unattended: token authentication, JSON output, and avoiding prompts |
 
 ## Installation
 
@@ -21,21 +30,42 @@ These skills give AI coding agents (Claude Code, GitHub Copilot, Cursor, etc.) t
 npx skills add valohai/valohai-skills --all
 ```
 
-## Migration Workflow
+## Renamed Skills
 
-The recommended order for migrating an existing ML project:
+Four skills were renamed.
+If you installed them before the rename, remove the old directories and install again; the old names are no longer published.
 
-1. **Analyze** the project structure and identify scripts, dependencies, and data flow
-2. **Create steps** (`valohai-yaml-step`) - Define Docker image, commands, and basic YAML
-3. **Add parameters** (`valohai-migrate-parameters`) - Make hyperparameters configurable
-4. **Add metrics** (`valohai-migrate-metrics`) - Enable experiment tracking with JSON printing
-5. **Migrate data** (`valohai-migrate-data`) - Set up inputs from cloud storage and outputs to `/valohai/outputs/`
-6. **Set up project** (`valohai-project-run`) - Create project, link directory, run first execution
-7. **Design pipelines** (`valohai-design-pipelines`) - Connect steps into automated workflows
+| Old name | New name |
+|----------|----------|
+| `valohai-migrate-parameters` | `valohai-parameters` |
+| `valohai-migrate-metrics` | `valohai-metrics` |
+| `valohai-migrate-data` | `valohai-data` |
+| `valohai-project-run` | `valohai-project-setup`, with running moved to `valohai-run` and `valohai-debug` |
+
+## Migrating an Existing Project
+
+[`valohai-migrate-project`](./valohai-migrate-project/) holds the full sequence and the check after each stage.
+In short:
+
+1. **Survey** the project: entry points, configuration, data flow, dependencies
+2. **Set up the project** (`valohai-project-setup`)
+3. **Create one step** (`valohai-yaml-step`) and get it to start (`valohai-run`)
+4. **Add parameters** (`valohai-parameters`)
+5. **Move data to inputs and outputs** (`valohai-data`)
+6. **Add metrics** (`valohai-metrics`)
+7. **Connect the steps into a pipeline** (`valohai-design-pipelines`)
+8. **Run from a Git commit** so results can be reproduced
+
+## Using the Skills From an Agent Without a Terminal User
+
+The `vh` CLI was built for people: some commands ask questions and the default output is a table.
+An agent running unattended should read `valohai-cli-agent-usage` first.
+It covers the environment variables, the JSON output option, and how to avoid every prompt.
 
 ## Philosophy
 
-Valohai follows a **YAML-over-SDK** approach: your ML code should not be entangled with the platform. Configuration lives in `valohai.yaml`, and your code remains portable and framework-agnostic.
+Valohai follows a **YAML-over-SDK** approach: your ML code should not be entangled with the platform.
+Configuration lives in `valohai.yaml`, and your code remains portable and framework-agnostic.
 
 ## License
 

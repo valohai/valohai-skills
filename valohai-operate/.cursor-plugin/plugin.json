@@ -1,0 +1,6 @@
+{
+  "name": "valohai-operate",
+  "description": "See what a Valohai project is running, stop and clean up runs, and manage its settings via the vh CLI",
+  "version": "1.0.0",
+  "author": { "name": "Valohai" }
+}

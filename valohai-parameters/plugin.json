@@ -1,0 +1,10 @@
+{
+  "name": "valohai-parameters",
+  "version": "1.0.0",
+  "description": "Define Valohai parameters and wire them into ML code",
+  "author": "Valohai",
+  "license": "Apache-2.0",
+  "skills": [
+    "SKILL.md"
+  ]
+}

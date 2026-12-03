@@ -1,0 +1,10 @@
+{
+  "name": "valohai-cli-agent-usage",
+  "version": "1.0.0",
+  "description": "Drive the vh CLI unattended: token auth, JSON output, no prompts",
+  "author": "Valohai",
+  "license": "Apache-2.0",
+  "skills": [
+    "SKILL.md"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "valohai-operate",
+  "version": "1.0.0",
+  "description": "See what a Valohai project is running, stop and clean up runs, and manage its settings via the vh CLI",
+  "author": "Valohai",
+  "license": "Apache-2.0",
+  "skills": [
+    "SKILL.md"
+  ]
+}

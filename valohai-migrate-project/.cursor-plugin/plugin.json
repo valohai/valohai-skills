@@ -1,0 +1,6 @@
+{
+  "name": "valohai-migrate-project",
+  "description": "The order of work for moving an existing ML project onto Valohai",
+  "version": "1.0.0",
+  "author": { "name": "Valohai" }
+}

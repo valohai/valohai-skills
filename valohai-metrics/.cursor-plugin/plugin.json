@@ -1,0 +1,6 @@
+{
+  "name": "valohai-metrics",
+  "description": "Print metrics as JSON so Valohai tracks them, and read them back",
+  "version": "1.0.0",
+  "author": { "name": "Valohai" }
+}

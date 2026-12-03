@@ -1,0 +1,6 @@
+{
+  "name": "valohai-cli-agent-usage",
+  "description": "Drive the vh CLI unattended: token auth, JSON output, no prompts",
+  "version": "1.0.0",
+  "author": { "name": "Valohai" }
+}

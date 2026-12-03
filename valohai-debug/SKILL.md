@@ -1,0 +1,282 @@
+---
+name: valohai-debug
+description: Find out why a Valohai execution, pipeline or task failed, hangs, or produced the wrong result, using the Valohai CLI (vh). Use this skill when a run ends with status error, crashed or stopped, stays queued, runs longer than expected, completes with missing outputs or wrong metrics, or when a pipeline or task failed and you need the execution behind it. Covers execution details and logs, the log lines that identify each kind of failure, comparing against a run that worked, and SSH debug sessions. Triggers on mentions of vh execution logs, vh execution info, a failed or stuck Valohai run, or debugging on Valohai.
+license: Apache-2.0
+metadata:
+  author: valohai
+  version: "1.0"
+compatibility: Requires valohai-cli installed (pip install valohai-cli), a Valohai token or saved login, a linked project, and jq. Designed for Claude Code or similar AI coding agents.
+---
+
+# Debug Executions, Pipelines and Tasks on Valohai
+
+Work out why a run failed, fix the cause, and rerun, using the `vh` CLI.
+
+Related skills:
+
+- `valohai-cli-agent-usage`: authentication, project selection and JSON output.
+  Read it first in an unattended session.
+- `valohai-run`: starting, waiting for and stopping runs.
+- `valohai-yaml-step`: fixing the step definition once you know what is wrong.
+
+## The Loop
+
+```shell
+# 1. What ended, and how
+vh --output-format json execution info "$counter" 2>/dev/null \
+  | jq '{status, status_detail, step, duration, image, command: .interpolated_command,
+         parameters, inputs: [.inputs[] | {name, urls}], environment: .environment.slug,
+         commit: .commit.identifier, n_outputs}'
+
+# 2. Why: the platform's account first, then the program's
+vh execution logs "$counter" --all --no-stdout --no-stderr     # platform lines only
+vh execution logs "$counter" --all --no-status                 # the program's output only
+
+# 3. Fix the cause (code, valohai.yaml, or the run's flags), then rerun and wait
+vh execution run "$step" --adhoc ...        # see valohai-run
+```
+
+To find runs that need attention when you have no counter yet:
+
+```shell
+vh --output-format json execution list --count 20 2>/dev/null \
+  | jq -c '.[] | select(.status == "error" or .status == "crashed") | {counter, step, pipeline_counter, task_counter}'
+```
+
+Filter with `jq` as shown: `--status crashed` is rejected by the API with `Select a valid choice`.
+Empty output means none in that window; raise `--count` to look further back.
+
+## Reading the Status
+
+| Status | Meaning | Where to look |
+|--------|---------|---------------|
+| `error` | The program exited non-zero, or the run failed before the program started: image pull, input download, time limit | Platform log lines, then program output |
+| `crashed` | The platform lost the run | Platform log lines; rerun before changing code |
+| `stopped` | Someone stopped it, or it was a pipeline node cancelled because another node failed | The pipeline's other nodes |
+| `complete` | The last command exited 0, which does not prove the run did what you wanted | "Complete but Wrong" |
+| `queued` or `started` for a long time | No machine has picked it up, or it is still running or hung | "Stuck Runs" |
+
+`status_detail` in the JSON is usually `null`, and a run's time limit is not in the JSON at all.
+The log is the source of the reason.
+
+## Reading the Log
+
+```shell
+vh execution logs "$counter" --all
+```
+
+The log has three streams, each with its own switch:
+
+| Stream | Content | Hide with |
+|--------|---------|-----------|
+| `status` | Lines written by the platform: machine, image pull, input downloads, container start, exit code, output uploads | `--no-status` |
+| `stdout` | Your program's standard output | `--no-stdout` |
+| `stderr` | Your program's standard error, including tracebacks | `--no-stderr` |
+
+- The output is plain text, and `--output-format json` has no effect on it.
+  Lines are not labelled with their stream, so use the switches to separate them.
+- Without `--all` the command prints only the most recent events.
+- **Do not infer order across streams.** Events arrive in batches that share a timestamp, so a program line can be printed before the platform line `starting container`.
+  Order within one stream is reliable.
+- Timestamps are UTC time of day, without a date.
+- If the log ends earlier than expected, Python's stdout buffering may have swallowed the last prints: rerun with `--var PYTHONUNBUFFERED=1`.
+
+For a long log, search instead of reading:
+
+```shell
+vh execution logs "$counter" --all 2>/dev/null \
+  | grep -n -E '\*\* Error|return code|Traceback|Error:|Killed|exceeded' | tail -20
+```
+
+### Platform Lines That Name the Failure
+
+| Line in the `status` stream | Cause | Fix |
+|-----------------------------|-------|-----|
+| `container finished with return code N` (N not 0) | A command in the step exited with N | Read the stderr stream for the program's error. 137 usually means out of memory: use a larger environment or load less at once |
+| `** Error: [check_and_pull_image] Pull failed: manifest ... not found` | The Docker image name or tag does not exist, or the registry needs credentials | Correct `image` in `valohai.yaml`, or pass `--image`. A private registry needs credentials configured for the project |
+| Many `downloading <url> failed (n/5)` lines, then `** Error: [download_inputs_with_retry] ... 404 ...` | An input URL is wrong or not readable by the project's data stores | Correct the input default or the flag. The platform retries for about three minutes before failing, so this failure is slow |
+| `Time limit N seconds exceeded, killing execution.` | The run hit `--time-limit` or the step's `time-limit` | Raise the limit, or find why the run is slow |
+| `container terminated with signal SIGINT (2) ...` | The container was interrupted: time limit or a stop request | Look a few lines up in the status stream for the reason. A `KeyboardInterrupt` traceback in stderr is a result of the kill, not a bug |
+
+A line that starts with `** Error:` is the platform's own statement of why it failed the run.
+When one exists, it is the answer, and the program's output is not relevant.
+
+## Complete but Wrong
+
+A step's `command` can be a list, and the run's status comes from the **last** command only.
+If an earlier command fails and a later one succeeds, the run is `complete` with a traceback in the log.
+The commands of a list run in one shell, so start the list with `set -e` to stop at the first failure:
+
+```yaml
+command:
+  - set -e
+  - python prepare.py
+  - python train.py
+```
+
+Other reasons a `complete` run is wrong:
+
+| Symptom | Check |
+|---------|-------|
+| No outputs (`n_outputs` is 0) | The program must write under `/valohai/outputs/`. Files written elsewhere are discarded with the container |
+| No metrics (`cumulative_metadata` is `null`) | Metrics are JSON objects printed to stdout, one per line. Look for them with `vh execution logs N --all --no-status --no-stderr`. See `valohai-metrics` |
+| A parameter had no effect | Compare `parameters` with `interpolated_command` in the execution info. If the value is in `parameters` but not in the command, the step's `command` has no placeholder for it. Add `{parameters}`, as in `python train.py {parameters}`. See `valohai-parameters` |
+| The wrong data was used | Check `inputs[].urls` in the execution info. Passing an input flag replaces the YAML default instead of adding to it |
+| The wrong code ran | Check `commit.identifier`. An identifier starting with `~` is an ad-hoc upload of the working directory at that time; otherwise it is a Git commit that Valohai fetched |
+
+## Comparing With a Run That Worked
+
+When a step used to work, print the same fields for both runs and diff them:
+
+```shell
+show() {
+  vh --output-format json execution info "$1" 2>/dev/null \
+    | jq -S '{image, command: .interpolated_command, parameters, environment: .environment.slug,
+              inputs: [.inputs[] | {name, urls}], commit: .commit.identifier,
+              environment_variables: (.environment_variables | keys)}'
+}
+diff <(show "$good") <(show "$bad")
+```
+
+The filter prints only the names of environment variables.
+Keep it that way: values can be secrets.
+
+If nothing differs except `commit`, the code changed.
+Two Git commits can be compared with `git diff`, but the CLI cannot show the contents of an ad-hoc upload (`~` identifier).
+To compare results as well as settings, read `.cumulative_metadata` of each execution.
+
+To find the last good run of a step:
+
+```shell
+vh --output-format json execution list --status complete --count 50 2>/dev/null \
+  | jq -r --arg step train '[.[] | select(.step == $step)][0].counter'
+```
+
+## Getting More Information Out of a Run
+
+Outputs are uploaded even when the run fails.
+Have the program write what you need (the failing batch, a config dump, the metric history) under `/valohai/outputs/` before it raises, then:
+
+```shell
+vh --output-format json execution outputs "$counter"
+vh execution outputs "$counter" --download "../debug/{counter}"
+```
+
+On a run without outputs, `vh execution outputs` prints a warning on stderr and exits 0.
+
+Other cheap ways to see more:
+
+- Put diagnostic commands in front of the real one for a single run: `nvidia-smi`, `df -h`, `ls -la /valohai/inputs/*`, `pip freeze`, `env | cut -d= -f1` (names only).
+- Shorten the run while debugging: fewer epochs, a data sample, a small environment, and always `--time-limit`.
+
+## Pipelines
+
+There is no pipeline log or info command.
+A pipeline's status comes from `vh pipeline list`, and its failure is always in one of its node executions.
+
+```shell
+# Status of the pipeline
+vh --output-format json pipeline list --count 10 2>/dev/null \
+  | jq -r --argjson n "$pipeline" '.[] | select(.counter == $n) | .status'
+
+# Its node executions, oldest first
+vh --output-format json execution list --count 100 2>/dev/null \
+  | jq -c --argjson n "$pipeline" '[.[] | select(.pipeline_counter == $n)] | reverse | .[] | {counter, step, status}'
+```
+
+- The node with status `error` or `crashed` is the cause.
+  Debug that execution with the loop above.
+- Nodes with status `stopped` and an empty log were cancelled because another node failed, including nodes that did not depend on it.
+  They are not the problem.
+- Nodes missing from the list never started.
+- The JSON shows the step name, not the node name.
+  Map a step back to its node through the pipeline's `nodes` in `valohai.yaml`.
+  When two nodes use the same step, tell them apart by `parameters` and `inputs` in the execution info.
+
+After the fix, rerun without repeating the nodes that succeeded:
+
+```shell
+vh pipeline run training-pipeline --adhoc --reuse="$pipeline":preprocess,train
+```
+
+A pipeline that fails before any execution exists was rejected at creation, and the CLI printed the reason, such as `check does not accept a INPUT edge with key model (code: invalid_edge)`.
+Fix the `edges` in `valohai.yaml`; `vh lint` does not catch every edge mistake.
+
+## Tasks
+
+```shell
+vh --output-format json execution list --count 200 2>/dev/null \
+  | jq -c --argjson n "$task" '.[] | select(.task_counter == $n) | {counter, status}'
+```
+
+If every execution failed, debug one: the cause is shared.
+If only some failed, the parameter values that differ are the lead.
+The list JSON does not carry parameters, so read them per execution:
+
+```shell
+printf '%s\n' 21 24 | while read -r c; do
+  vh --output-format json execution info "$c" 2>/dev/null | jq -c '{counter, status, parameters}'
+done
+```
+
+## Stuck Runs
+
+**Queued and not starting.** The environment has no free machine, is scaling one up, or your queue quota is used.
+
+```shell
+# What else is waiting or running in this project
+vh --output-format json execution list --status incomplete 2>/dev/null \
+  | jq -c '.[] | {counter, status, step, ctime}'
+```
+
+An environment that scales from zero starts a machine on demand, so several minutes in `queued` is normal for the first run.
+If it stays queued, stop it and rerun with another `--environment`; list the choices with `vh environments`.
+
+Do not depend on `vh environments --queue` for queue lengths: on an installation with many environments it can run for minutes and then fail with `Not Found`.
+
+**Started and silent.** Check when the log last moved:
+
+```shell
+vh execution logs "$counter" | tail -5
+date -u +%H:%M:%S          # log timestamps are UTC
+```
+
+If the last line is old and the program should have printed since, treat it as hung: stop it with `vh execution stop "$counter"`, then rerun with `--var PYTHONUNBUFFERED=1` and a `--time-limit`.
+
+## Live Debugging Over SSH
+
+A running execution can accept an SSH connection.
+The session itself needs a person or a real terminal, and it has conditions:
+
+- It is refused in shared environments with `Remote debugging is not available in public environments`.
+  It works only in environments owned by the organization.
+- `--debug-port` and `--debug-key-file` must be given together.
+  The key file is a **public** key.
+  Use an RSA key: an Ed25519 key was rejected with `Not a valid SSH public key`.
+- The connection only works while the execution is `started`.
+  To inspect a container after a failure, temporarily append `sleep 3600` as the last command and set a `--time-limit`.
+
+```shell
+ssh-keygen -t rsa -b 4096 -N "" -f ../debug-key
+
+vh execution run train --adhoc --time-limit 1h \
+  --debug-port 2222 --debug-key-file ../debug-key.pub
+
+# Waits until the execution has started, prints "SSH address is IP:PORT",
+# then opens a root shell in the container
+vh execution ssh "$counter" --private-key-file ../debug-key
+```
+
+Always pass `--private-key-file`: without it the CLI shows a menu of the keys it found and waits for a choice.
+For the same reason, do not use `--ssh` on `vh execution run` in an unattended session.
+Stop the execution when the session is over, or it keeps running until its command ends or the time limit is reached.
+
+## Reporting Back
+
+Give the user:
+
+1. The execution counter and its link (`urls.display` in the execution info).
+2. The status, and the one log line that states the cause.
+3. What you changed, and the counter of the rerun that confirms the fix.
+
+If the cause is on the platform side (`crashed`, or an `** Error:` line that is not about the image, inputs or time limit), say so, and rerun once before changing any code.

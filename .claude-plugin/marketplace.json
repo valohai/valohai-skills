@@ -11,29 +11,64 @@
       "source": "./valohai-yaml-step"
     },
     {
-      "name": "valohai-migrate-parameters",
-      "description": "Migrate hardcoded parameters to Valohai inputs/parameters",
-      "source": "./valohai-migrate-parameters"
+      "name": "valohai-parameters",
+      "description": "Define Valohai parameters and wire them into code",
+      "source": "./valohai-parameters"
     },
     {
-      "name": "valohai-migrate-metrics",
-      "description": "Migrate metrics logging to Valohai metadata format",
-      "source": "./valohai-migrate-metrics"
+      "name": "valohai-metrics",
+      "description": "Track metrics on Valohai and read them back",
+      "source": "./valohai-metrics"
     },
     {
-      "name": "valohai-migrate-data",
-      "description": "Migrate data loading to Valohai inputs/outputs",
-      "source": "./valohai-migrate-data"
+      "name": "valohai-data",
+      "description": "Use Valohai inputs, outputs, datums and aliases",
+      "source": "./valohai-data"
     },
     {
-      "name": "valohai-project-run",
-      "description": "Run Valohai executions and pipelines via CLI",
-      "source": "./valohai-project-run"
+      "name": "valohai-project-setup",
+      "description": "Set up the CLI and create or link a Valohai project",
+      "source": "./valohai-project-setup"
     },
     {
       "name": "valohai-design-pipelines",
       "description": "Design and configure Valohai pipelines",
       "source": "./valohai-design-pipelines"
+    },
+    {
+      "name": "valohai-cli-agent-usage",
+      "description": "Use the Valohai CLI reliably from an AI agent",
+      "source": "./valohai-cli-agent-usage"
+    },
+    {
+      "name": "valohai-run",
+      "description": "Run and follow Valohai executions, pipelines and tasks",
+      "source": "./valohai-run"
+    },
+    {
+      "name": "valohai-debug",
+      "description": "Diagnose failed, stuck or wrong Valohai executions, pipelines and tasks",
+      "source": "./valohai-debug"
+    },
+    {
+      "name": "valohai-experiment",
+      "description": "Run sweeps and compare Valohai executions to find better parameters",
+      "source": "./valohai-experiment"
+    },
+    {
+      "name": "valohai-evaluate",
+      "description": "Compare, trace and promote models trained on Valohai",
+      "source": "./valohai-evaluate"
+    },
+    {
+      "name": "valohai-operate",
+      "description": "See, stop and clean up runs and manage project settings on Valohai",
+      "source": "./valohai-operate"
+    },
+    {
+      "name": "valohai-migrate-project",
+      "description": "Migrate an existing ML project to Valohai, stage by stage",
+      "source": "./valohai-migrate-project"
     }
   ]
 }
