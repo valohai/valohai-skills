@@ -1,0 +1,10 @@
+{
+  "name": "valohai-agent-usage",
+  "version": "1.0.0",
+  "description": "Work with Valohai as an agent: MCP tools first, the vh CLI unattended otherwise",
+  "author": "Valohai",
+  "license": "Apache-2.0",
+  "skills": [
+    "SKILL.md"
+  ]
+}

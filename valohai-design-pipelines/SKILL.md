@@ -24,7 +24,8 @@ Valohai automatically executes nodes in the right order, passes data between ste
 
 ### 1. Identify Pipeline Stages
 
-Examine the ML project to find distinct stages. Common patterns:
+Examine the ML project to find distinct stages.
+Common patterns:
 
 **Standard ML Pipeline:**
 ```
@@ -73,13 +74,17 @@ Steps that don't depend on each other can run in parallel:
 
 ### Design Principle: Every Step Should Run Independently
 
-**IMPORTANT**: Whenever possible, give every input a `default` value so each step can be tested and debugged on its own with `vh execution run step-name --adhoc`. Pipeline edges override these defaults at runtime.
+**IMPORTANT**: Whenever possible, give every input a `default` value so each step can be tested and debugged on its own with `vh execution run step-name --adhoc`.
+Pipeline edges override these defaults at runtime.
 
-Look for default values in the existing code, README, documentation, config files, or data paths already referenced in the project. Only add a default if you can find a real, meaningful value. Do not invent placeholder URLs or dummy paths - leave the input without a default if no real value is available.
+Look for default values in the existing code, README, documentation, config files, or data paths already referenced in the project.
+Only add a default if you can find a real, meaningful value.
+Do not invent placeholder URLs or dummy paths - leave the input without a default if no real value is available.
 
 ### 1. Ensure Steps Are Defined First
 
-Each pipeline node references an existing step. Define all steps before the pipeline:
+Each pipeline node references an existing step.
+Define all steps before the pipeline:
 
 ```yaml
 - step:
@@ -174,10 +179,13 @@ Edges define data flow: `[source, target]`
 |--------|-------------|---------|
 | `node.output.*` | All outputs from a node | `preprocess.output.*` |
 | `node.output.*.csv` | Outputs matching extension | `preprocess.output.*.csv` |
-| `node.output.name*` | Outputs starting with name | `train.output.model*` |
-| `node.output.*name*` | Outputs containing name | `preprocess.output.*train*` |
+| `node.output.name*` | Outputs whose path starts with name | `train.output.model*` |
+| `node.output.*name*` | Outputs whose path contains name | `preprocess.output.*train*` |
 | `node.metadata.metric` | A logged metric value | `train.metadata.best_lr` |
 | `node.parameter.name` | A parameter value | `train.parameter.learning_rate` |
+| `node.input.name` | The same files the node got as that input | `train.input.dataset` |
+
+An input source hands a later node exactly the files an earlier node ran with, such as the dataset a training node used going on to its evaluation node: `[train.input.dataset, evaluate.input.dataset]`.
 
 #### Target Formats
 
@@ -189,7 +197,12 @@ Edges define data flow: `[source, target]`
 
 ### 4. Override Node Defaults
 
-When a node receives data from an edge, clear its default input so the edge value takes priority:
+An edge that delivers files to an input replaces the step's default for that input, with or without an override.
+To add the edge's files to the default instead, set `edge-merge-mode: append` on the target node.
+
+Still clear the default of every input that an edge feeds.
+If the edge's pattern matches no output, a node that kept its default runs on the default data and completes, and nothing reports the mistake.
+With the default cleared, the node fails to start with `required input "data" is missing` and the pipeline ends as `stopped`:
 
 ```yaml
 nodes:
@@ -198,8 +211,8 @@ nodes:
     step: train-model
     override:
       inputs:
-        - name: train-data    # No default - will come from edge
-        - name: val-data       # No default - will come from edge
+        - name: train-data    # No default - the node fails if the edge delivers nothing
+        - name: val-data       # No default - the node fails if the edge delivers nothing
       parameters:
         - name: epochs
           default: 200         # Override the step's default
@@ -320,11 +333,24 @@ nodes:
 **If (conditions):**
 - `metadata.metric_name >= value` - Based on logged metric
 - `metadata.metric_name < value`
-- Can reference any metadata key logged via JSON printing
+- Can reference any metadata key logged via JSON printing, and sees the latest value of each key
+- One expression can join comparisons with `and`, `or` and `not`: `metadata.accuracy < 0.8 or metadata.loss > 1.0`, `metadata.x > 1 and not metadata.y > 10`
+- A list of expressions is met only when every one of them is:
+
+  ```yaml
+  if:
+    - metadata.accuracy < 0.8
+    - metadata.loss > 1.0
+  ```
+
+- Without `if`, the action always runs
 
 **Then (actions):**
-- `stop-pipeline` - Halt the entire pipeline
+- `stop-pipeline` - Halt the entire pipeline. It ends with status `stopped`
+- `error-pipeline` - Halt the entire pipeline as failed. It ends with status `error`, so use it when the condition means something went wrong, such as a data quality check
 - `require-approval` - Pause until human approves
+
+In both halting cases the node itself stays `complete`, and nodes that had not started end as `stopped` without an execution.
 
 ### Passing Metrics as Parameters
 
@@ -392,10 +418,16 @@ nodes:
 
 | Strategy | Description |
 |----------|-------------|
-| `stop-all` | Stop the entire pipeline |
-| `stop-next` | Don't start downstream nodes, but let parallel nodes finish |
-| `continue` | Ignore the error and continue |
+| `stop-all` | Stop the entire pipeline. The default |
+| `stop-next` | Don't start the nodes downstream of this one. Every other branch runs to its end |
+| `continue` | Carry on as if the node had succeeded. Downstream nodes start, and get whatever outputs it wrote before failing |
 | `retry` | Retry the failed node |
+
+Put `on-error: stop-next` on side branches, such as an extra export, a report or an optional evaluation.
+With the default, a failure there stops the main path too, including nodes that do not depend on it.
+
+A pipeline in which a `stop-next` node failed ends with status `stopped`, not `complete`, even though its main path finished.
+Check the node executions, not the pipeline's status, to see what completed.
 
 ### Node Reuse (Caching)
 
@@ -412,6 +444,12 @@ Skip nodes that already ran successfully with identical configuration:
 ```
 
 A node is considered unchanged when: same inputs, same command, same commit hash, same parameters, same step configuration.
+
+Do not count on it without checking.
+In tests with CLI 0.38.0, a pipeline with `reuse-executions: true` run twice from the same Git commit with the same parameters ran every node again both times, and so did `--adhoc` runs.
+After the second run, compare the execution counters of its nodes with the first run's (see `valohai-run`, "Following a Pipeline"): new counters mean nothing was reused.
+
+To skip nodes dependably, name them when starting the run: `vh pipeline run training-pipeline --adhoc --reuse=12:preprocess,train` takes those nodes from pipeline 12.
 
 ## How to Identify Pipeline Opportunities
 
@@ -436,12 +474,18 @@ vh lint
 
 This catches issues like:
 - References to undefined steps in nodes
-- Invalid edge syntax or missing node names
+- Malformed edges, and edges that name a node that does not exist
 - Duplicate node names
 - Missing required fields (`name`, `nodes`, `edges`)
-- Invalid action conditions
 
 Fix all lint errors before attempting to run the pipeline.
+
+Lint does not check these, so read the step definitions and code for them:
+- The key of an edge: an input, parameter or metadata name that does not exist passes lint
+- What an `if` condition says
+
+Lint warns that `require-approval` "is not well-known; the action might do nothing".
+The action works, so leave it in.
 
 ## Running Pipelines
 
@@ -449,23 +493,28 @@ Fix all lint errors before attempting to run the pipeline.
 # Run with local code
 vh pipeline run training-pipeline --adhoc
 
-# Run from Git
-vh pipeline run training-pipeline
+# Override a node's parameter, and a pipeline-level parameter
+vh pipeline run training-pipeline --adhoc --train.epochs=200 --learning_rate=0.0001
 
-# Override node parameters
-vh pipeline run training-pipeline --adhoc --train.epochs=200
-
-# Override pipeline-level parameters
-vh pipeline run training-pipeline --adhoc --learning_rate=0.0001
+# Rerun after changing a late node, reusing the early nodes of pipeline 12
+vh pipeline run training-pipeline --adhoc --reuse=12:preprocess,train
 ```
+
+`valohai-run` covers the rest: running from a commit, following a pipeline's nodes, and stopping.
+`valohai-debug` covers finding the node that failed.
+To start the pipeline from another service over HTTP, `vh pipeline convert-to-api` prints the API payload for it.
 
 ## Edge Cases
 
 - Every node must reference an existing step defined in the same `valohai.yaml`
 - Edges require both `nodes` and `edges` sections in the pipeline
 - When using `override` on a node to clear an input, list the input name without a default
-- Output wildcards (`*`) match against the filename, not the full path
-- A pipeline must have at least one node and one edge
+- Output patterns match against the full output path, folders included, and `*` also matches `/`.
+  For an output saved as `checkpoints/model.pt`, `*.pt`, `checkpoints/*` and `*model*` match; `model*` and `model.pt` do not.
+- An edge whose pattern matches no output does not fail by itself: the target node runs with the input's default.
+  It fails only when the node's override has cleared that default
+- A metadata edge for a key the source node never logged leaves the target parameter at its default, without an error
+- A pipeline needs at least one node. It can have no edges, but the `edges` key is required: write `edges: []`
 - Nodes without incoming edges start immediately when the pipeline runs
 - Multiple edges can target the same input (files are merged into the input directory)
-- `reuse-executions` only works when the pipeline is run from a Git commit (not `--adhoc`)
+- `reuse-executions` did not reuse anything in tests, from `--adhoc` or from a Git commit; use `--reuse` on `vh pipeline run` to skip nodes

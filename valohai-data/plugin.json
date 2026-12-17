@@ -1,0 +1,10 @@
+{
+  "name": "valohai-data",
+  "version": "1.0.0",
+  "description": "Use Valohai inputs and outputs for data and models, and find existing files",
+  "author": "Valohai",
+  "license": "Apache-2.0",
+  "skills": [
+    "SKILL.md"
+  ]
+}

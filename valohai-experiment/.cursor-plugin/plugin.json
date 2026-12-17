@@ -1,0 +1,6 @@
+{
+  "name": "valohai-experiment",
+  "description": "Run sweeps and compare Valohai executions to find better parameters via the vh CLI",
+  "version": "1.0.0",
+  "author": { "name": "Valohai" }
+}

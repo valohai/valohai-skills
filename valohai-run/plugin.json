@@ -1,0 +1,10 @@
+{
+  "name": "valohai-run",
+  "version": "1.0.0",
+  "description": "Start and follow Valohai executions, pipelines and tasks via the vh CLI",
+  "author": "Valohai",
+  "license": "Apache-2.0",
+  "skills": [
+    "SKILL.md"
+  ]
+}

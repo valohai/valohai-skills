@@ -1,0 +1,6 @@
+{
+  "name": "valohai-project-setup",
+  "description": "Install the vh CLI, log in, and create or link a Valohai project",
+  "version": "2.0.0",
+  "author": { "name": "Valohai" }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "valohai-agent-usage",
+  "description": "Work with Valohai as an agent: MCP tools first, the vh CLI unattended otherwise",
+  "version": "1.0.0",
+  "author": { "name": "Valohai" }
+}

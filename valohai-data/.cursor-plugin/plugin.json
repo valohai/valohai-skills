@@ -1,0 +1,6 @@
+{
+  "name": "valohai-data",
+  "description": "Use Valohai inputs and outputs for data and models, and find existing files",
+  "version": "1.0.0",
+  "author": { "name": "Valohai" }
+}

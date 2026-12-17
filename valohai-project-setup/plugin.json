@@ -1,0 +1,10 @@
+{
+  "name": "valohai-project-setup",
+  "version": "2.0.0",
+  "description": "Install the vh CLI, log in, and create or link a Valohai project",
+  "author": "Valohai",
+  "license": "Apache-2.0",
+  "skills": [
+    "SKILL.md"
+  ]
+}
