@@ -69,6 +69,11 @@
       "name": "valohai-migrate-project",
       "description": "Migrate an existing ML project to Valohai, stage by stage",
       "source": "./valohai-migrate-project"
+    },
+    {
+      "name": "valohai-llm-costs",
+      "description": "Record what LLM API calls cost with Valohai Conduit",
+      "source": "./valohai-llm-costs"
     }
   ]
 }
