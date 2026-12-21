@@ -1,11 +1,11 @@
 ---
 name: valohai-debug
-description: Find out why a Valohai execution, pipeline or task failed, hangs, or produced the wrong result, using the Valohai CLI (vh). Use this skill when a run ends with status error, crashed or stopped, stays queued, runs longer than expected, completes with missing outputs or wrong metrics, or when a pipeline or task failed and you need the execution behind it. Covers execution details and logs, the log lines that identify each kind of failure, comparing against a run that worked, and SSH debug sessions. Triggers on mentions of vh execution logs, vh execution info, a failed or stuck Valohai run, or debugging on Valohai.
+description: Find out why a Valohai execution, pipeline or task failed, hangs, or produced the wrong result. Report item counts and explain attrition at each pipeline node, even on successful runs. Use this skill when a run ends with status error, crashed or stopped, stays queued, runs longer than expected, completes with missing outputs or wrong metrics, or when a pipeline or task failed and you need the execution behind it. Covers execution details and logs, the log lines that identify each kind of failure, comparing against a run that worked, and SSH debug sessions. Triggers on mentions of vh execution logs, vh execution info, a failed or stuck Valohai run, or debugging on Valohai.
 license: Apache-2.0
 metadata:
   author: valohai
   version: "1.0"
-compatibility: Needs the Valohai MCP server connected, or valohai-cli installed (pip install valohai-cli) with a Valohai token or saved login and a linked project; jq for the JSON examples. Pipelines, tasks, whole logs and SSH sessions need the CLI. Designed for Claude Code or similar AI coding agents.
+compatibility: Needs the Valohai MCP server connected, or valohai-cli installed (pip install valohai-cli) with a Valohai token or saved login and a linked project; jq for the JSON examples. Following pipelines, inspecting tasks, whole logs and SSH sessions need the CLI. Designed for Claude Code or similar AI coding agents.
 ---
 
 # Debug Executions, Pipelines and Tasks on Valohai
@@ -21,7 +21,9 @@ Related skills:
 
 ## With the MCP Tools
 
-When the Valohai MCP server is connected, start here for a single execution:
+For a finished pipeline, use `get_pipeline_report` instead of a call per execution (see "Pipelines").
+
+For a single execution:
 
 - `get_execution_failure_details` returns what ran (step, command, image, environment, parameters, inputs), the platform's status log, the alerts and the end of the stdout and stderr log, in one call.
   Give it the execution's ID, its pasted link, or its counter with `project_id`.
@@ -39,8 +41,8 @@ Use `vh` for these:
 - **The whole log, or a search in it.**
   The tools return the newest lines.
   A traceback that scrolled past them needs `vh execution logs N --all`, saved to a file once.
-- **A failed pipeline or task.**
-  Find its failed execution with the CLI, as "Pipelines" and "Tasks" show; the tools then take that execution.
+- **A failed task or a pipeline without the report tool.**
+  Find the failed execution as "Tasks" and "Pipelines" show, then use the execution tools.
 - **The image digest check** in "Comparing With a Run That Worked", which reads the whole status log.
 - **An SSH session**, and the rerun of uncommitted code after the fix.
 
@@ -63,7 +65,7 @@ vh execution logs "$counter" --all --no-status                 # the program's o
 vh execution run "$step" --adhoc ...        # see valohai-run
 ```
 
-If the user pasted a link to the run, the MCP tools take it as it is.
+If the user pasted an execution link, the execution tools take it as it is.
 For the CLI, get its project and counter as `valohai-agent-usage` shows under "From a Link to a Counter".
 
 To find runs that need attention when you have no counter yet:
@@ -243,27 +245,51 @@ Other cheap ways to see more:
 
 ## Pipelines
 
-There is no pipeline log or info command.
-A pipeline's status comes from `vh pipeline list`, and its failure is always in one of its node executions.
+For the latest completed run, pick the highest `complete` counter matching the title in `get_context(project)`.
+Read all pages of `get_pipeline_report` (see `valohai-agent-usage`).
+
+The CLI has no pipeline info or log command. Without the tool, use both lists, raising `--count` as needed:
 
 ```shell
-# Status of the pipeline
 vh --output-format json pipeline list --count 10 2>/dev/null \
-  | jq -r --argjson n "$pipeline" '.[] | select(.counter == $n) | .status'
+  | jq -c '.[] | {id, counter, title, status, link: .urls.display}'
 
-# Its node executions, oldest first
+# Set pipeline to the chosen counter, without the =
 vh --output-format json execution list --count 100 2>/dev/null \
-  | jq -c --argjson n "$pipeline" '[.[] | select(.pipeline_counter == $n)] | reverse | .[] | {counter, step, status}'
+  | jq -c --argjson n "$pipeline" '.[] | select(.pipeline_counter == $n) | {id, counter, step, status, cumulative_metadata}'
 ```
 
-- The node with status `error` or `crashed` is the cause.
-  Debug that execution with the loop above.
-- Nodes with status `stopped` and an empty log were cancelled because another node failed, including nodes that did not depend on it.
-  They are not the problem.
-- Nodes missing from the list never started.
-- The JSON shows the step name, not the node name.
-  Map a step back to its node through the pipeline's `nodes` in `valohai.yaml`.
-  When two nodes use the same step, tell them apart by `parameters` and `inputs` in the execution info.
+For the graph without MCP, `GET /api/v0/pipelines/{id}/` gives `nodes` and `edges`. Match `node.execution.id` to execution `id`.
+With only the CLI, use the run's `valohai.yaml` and distinguish repeated steps by inputs and parameters.
+
+### Writing an Attrition Report
+
+Do not rerun. Link the pipeline and give its counter and status.
+
+1. Follow data edges by node ID, not step name or execution order. Give one row per node name, even without an execution.
+2. Take counts from final execution `metadata` (CLI: `cumulative_metadata`). For filters, drops = in − out.
+   Distinguish zero drops from unknown counts or reasons.
+3. Cite reasons from stdout, stderr or output paths. If those don't explain a loss, check the relevant file's metadata by datum ID (see `valohai-agent-usage`), without downloading it.
+   For a truncated tail, use `get_execution_logs` on that execution only.
+   CLI: `vh execution logs N --all --no-status` and `vh --output-format json execution outputs N`.
+4. Check splits and joins. Add disjoint partitions, not copies (count distinct IDs). Never sum all node inputs.
+   Reconcile original inputs with final outputs plus drops; flag omitted edges or unexplained differences.
+
+Example: photo import `=42` completed. Decode splits by format and publish joins the results.
+
+| Node | Status | In | Out | Dropped | Evidence |
+|------|--------|---:|----:|--------:|----------|
+| decode | complete | 50 | 48 | 2 | stdout: `unreadable 2` |
+| jpeg | complete | 30 | 29 | 1 | stderr: `bad_header 1` |
+| png | complete | 18 | 15 | 3 | Output `rejected/too_small.csv` |
+| publish | complete | 44 | 42 | 2 | `held.csv` file metadata: `{"reason":"no_consent","count":2}` |
+
+Split: 48 = 30 + 18. Join: 29 + 15 = 44. Total: 50 in = 42 published + 8 dropped.
+
+### Finding a Failed Node
+
+- Start with the execution whose status is `error` or `crashed`. Debug it with the loop above.
+- Nodes with status `stopped` and an empty log may have been cancelled because another node failed, even if they did not depend on it.
 
 After the fix, rerun without repeating the nodes that succeeded:
 

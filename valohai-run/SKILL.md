@@ -76,11 +76,11 @@ Use `vh`, as the rest of this skill describes, when the run needs any of these:
   `start_execution` takes a title but neither of these, and "Keep Runs Easy to Follow" and "Limits on Every Run" ask for both.
   Without the CLI, give the run a title that starts with `agent:`, tell the user that it has no tag and no time limit, and watch it to its end.
 - **Another image, environment variables, priority or Kubernetes options.**
-- **A pipeline or a task.**
+- **Starting, following or stopping a pipeline or task.**
 - **Downloading output files.**
   `get_execution_report` lists them with their `datum://` URLs, which the next run can take as inputs without a download.
 
-The two routes mix: a run started with `vh` can be followed with `get_execution_status`, given its counter and project or its link.
+The two routes mix: an execution started with `vh` can be followed with `get_execution_status`, given its counter and project or its link.
 
 ## The Loop
 
@@ -364,8 +364,10 @@ echo "$state"
 
 A pipeline or task is finished when its status is `complete`, `error` or `stopped`.
 
-Each node creates its own execution, which records the pipeline it belongs to.
-List a pipeline's node executions, then use the execution counter for logs and outputs:
+Once the pipeline finishes, call `get_pipeline_report` with `pipeline="=N"` and `project`.
+See `valohai-debug` to explain failures or item losses.
+
+While it runs, or without the report tool, list its executions and use their counters for logs and outputs:
 
 ```shell
 vh --output-format json execution list --count 50 2>/dev/null \

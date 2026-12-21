@@ -25,7 +25,7 @@ Find out what you have before the first action:
 Then, for each action:
 
 1. **Use an MCP tool when one covers the action.**
-   The tools return reduced, structured results, take a pasted link as it is, and check a request before sending it.
+   The tools return reduced, structured results and check a request before sending it.
 2. **Use `vh` for what no tool does.**
    The table below marks these with a dash.
 3. **With only one of the two, use it, and say what you cannot do.**
@@ -58,6 +58,7 @@ Whatever depends on local files is CLI work.
 | Compare the metrics of many executions | – | `vh execution summarize` |
 | Stop an execution | `stop_execution` | `vh execution stop N` |
 | Download output files | – (`get_execution_report` lists them with datum URLs) | `vh execution outputs N --download DIR` |
+| Inspect a finished pipeline | `get_pipeline_report` (see `valohai-debug`) | `vh pipeline list`, `vh execution list`, then logs and outputs |
 | Start, follow or stop a pipeline or task | – (`get_context` lists them) | `vh pipeline ...`, `vh task ...` |
 | Delete executions | – | `vh execution delete` |
 | Project environment variables, data files, aliases, models | – | `vh project environment-variables`, `vh data list`, `vh alias list`, `vh model` |
@@ -93,8 +94,9 @@ The sign-in gives the server a Valohai token, and the tools see what that user s
 - **An execution** is given as its ID, its web link, or its counter (`#57` or `57`).
   A pasted link works as it is, so "From a Link to a Counter" below is only for the CLI.
   A counter needs the project beside it.
+- **A pipeline** for `get_pipeline_report` is a UUID or `=42` with `project`, not execution `#42`.
 - **A project** is given in one of two ways, depending on the tool; its description says which.
-  `list_steps`, `list_environments`, `start_execution` and the tools that follow a run take `project`: the ID, `owner/name`, link or name.
+  `list_steps`, `list_environments`, `start_execution`, `get_pipeline_report` and the tools that follow a run take `project`: the ID, `owner/name`, link or name.
   `list_executions`, `find_executions_by_input`, `compare_executions` and `get_execution_failure_details` take `project_id`: the ID only.
   Get the ID from `get_context` or `find_project`.
 - **The repository** is yours to read.
@@ -118,6 +120,11 @@ The sign-in gives the server a Valohai token, and the tools see what that user s
 - No tool waits for a run.
   Call `get_execution_status` again with the `log.next_cursor` it returned, every 30 to 60 seconds, until `finished` is true.
   Then `get_execution_report`, which fails with `NOT_FINISHED` on a run that is still going.
+- `get_pipeline_report` returns `NOT_FINISHED` until the pipeline is `complete`, `error` or `stopped`.
+  Check status with `get_context(project)` or `vh pipeline list`.
+  For more pages, repeat with `next_offset` as `offset` until null.
+- For file metadata, use the output's datum ID (`outputs[].id`) in `GET /api/v0/data/{id}/` on the same host with `Authorization: Token $VALOHAI_TOKEN`.
+  Without API access, say what you couldn't verify.
 - Results are cut to a bounded size: log lines, list lengths and metric counts are capped, and the result says when something was left out.
   For the whole log, use the CLI.
 
@@ -266,7 +273,7 @@ The messages for the other two are `Pipeline =N queued` and `Task !N created`.
 
 ## From a Link to a Counter
 
-The MCP tools take a pasted link as it is.
+Execution tools take the link as is; `get_pipeline_report` takes the UUID from it.
 The CLI commands take only counters:
 `vh execution info` and `vh execution logs` refuse the long ID in a link.
 
