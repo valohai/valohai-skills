@@ -1,0 +1,6 @@
+{
+  "name": "valohai-llm-evaluate",
+  "description": "Evaluate LLMs, prompts and configurations and track the results in Valohai LLM",
+  "version": "1.0.0",
+  "author": { "name": "Valohai" }
+}

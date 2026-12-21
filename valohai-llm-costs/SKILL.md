@@ -26,6 +26,8 @@ API keys pass through to the provider in the request, as before.
 4. Tag the calls, so cost can be split by use case.
 5. Read the costs: from the database, the dashboard, or Valohai LLM.
 
+Related skill: `valohai-llm-evaluate`, for evaluating models and prompts and seeing the cost of each result.
+
 ## Install
 
 ```shell
@@ -237,6 +239,8 @@ api_key = ""                          # prefer the environment variable
   ```
 
 - Tag keys become snake case there: `X-VH-Tag-Use-Case` is `use_case`.
+- Besides tags, two more `X-VH-` headers matter: `X-VH-Run-Id` and `X-VH-Trace-Id` tie a call to one evaluation result, so Valohai LLM can show what each result cost.
+  The `valohai-llm` library adds them by itself; see `valohai-llm-evaluate`.
 
 ## Edge Cases
 

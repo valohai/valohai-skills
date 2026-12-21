@@ -1,0 +1,10 @@
+{
+  "name": "valohai-llm-evaluate",
+  "version": "1.0.0",
+  "description": "Evaluate LLMs, prompts and configurations and track the results in Valohai LLM",
+  "author": "Valohai",
+  "license": "Apache-2.0",
+  "skills": [
+    "SKILL.md"
+  ]
+}

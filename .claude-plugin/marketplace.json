@@ -74,6 +74,11 @@
       "name": "valohai-llm-costs",
       "description": "Record what LLM API calls cost with Valohai Conduit",
       "source": "./valohai-llm-costs"
+    },
+    {
+      "name": "valohai-llm-evaluate",
+      "description": "Evaluate LLMs and prompts and track the results in Valohai LLM",
+      "source": "./valohai-llm-evaluate"
     }
   ]
 }
