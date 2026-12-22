@@ -1,6 +1,6 @@
 ---
 name: valohai-run
-description: Start and follow Valohai executions, pipelines and tasks with the Valohai MCP tools or the Valohai CLI (vh). Use this skill when a user wants to run a step on Valohai from local code (--adhoc) or a Git commit, override parameters, inputs, image or environment, wait for a run and download its outputs, run an earlier execution again with a change, run a pipeline or reuse nodes from an earlier one, start a hyperparameter task, or stop a run. Triggers on mentions of start_execution, vh execution run, vh pipeline run, vh task run, running, rerunning or relaunching on Valohai, or launching a training job.
+description: Start, follow and stop Valohai executions, pipelines and tasks with MCP or the Valohai CLI (vh). Trace an output back through executions or find runs by input datum, dataset version or storage path. Use this skill to run a step from local code (--adhoc) or a Git commit, override parameters, inputs, image or environment, wait for a run and download outputs, rerun with changes, reuse pipeline nodes, start a hyperparameter task, or check which runs produced or used a file. Triggers on execution lineage, get_execution_inputs, find_executions_by_input, start_execution, vh execution run, vh pipeline run, vh task run, or launching a training job on Valohai.
 license: Apache-2.0
 metadata:
   author: valohai
@@ -10,7 +10,7 @@ compatibility: Needs the Valohai MCP server connected, or valohai-cli installed 
 
 # Run Executions, Pipelines and Tasks on Valohai
 
-Start a job, wait for it, and collect the result, with the Valohai MCP tools or the `vh` CLI.
+Start a job, wait for it and collect the result, or trace an existing run back to its inputs.
 
 Related skills:
 
@@ -81,6 +81,42 @@ Use `vh`, as the rest of this skill describes, when the run needs any of these:
   `get_execution_report` lists them with their `datum://` URLs, which the next run can take as inputs without a download.
 
 The two routes mix: an execution started with `vh` can be followed with `get_execution_status`, given its counter and project or its link.
+
+### Tracing an Output Back Through Executions
+
+Start with the execution that produced the file, checking the exact title if you found it with `list_executions`.
+For a named output, check `outputs[].name` and `datum_url` in `get_execution_report`.
+If the report fails or omits outputs, say what you couldn't verify.
+
+1. Call `get_execution_inputs` with the execution ID, or a counter and `project_id`.
+   Read each input's `name` and `sources`.
+2. For a direct datum, follow `producer.id`.
+   For a dataset, note the recorded `dataset_version` URI and follow each `datums[].producer.id`.
+   Call `get_execution_inputs` once per producer ID, even across projects.
+3. Keep every link as **producer → consumer's input name → consumer**.
+   Report producers first, keeping separate branches distinct.
+
+An available datum with `producer=null` has no recorded producer.
+When `available=false`, follow any recorded producer: even a purged datum can name one.
+If a source is inaccessible or `inputs_omitted`, `sources_omitted` or `datums_omitted` is nonzero, flag gaps rather than guessing.
+
+### Finding Executions by Input
+
+For a **direct datum**, call `find_executions_by_input` with `project_id` and `datum` (UUID or `datum://<UUID>`).
+It covers all creators and statuses, including failures.
+Pass `next_offset` as `offset` until null and deduplicate by execution ID.
+
+There is no equivalent search by dataset version or storage path.
+Use `list_executions` with `project_id` and `only_mine=false` to find recent candidates.
+Check the exact step name: `step` matches prefixes.
+Say which runs you checked if the list may be incomplete.
+
+- **Dataset version:** Check `get_execution_inputs` for the recorded `dataset_version` or `dataset_version_id`, excluding sources with `model_version_id`.
+  Matching files aren't proof: two versions can contain the same datums.
+- **Storage directory:** `get_execution_inputs` shows only the URL scheme.
+  Give `compare_executions` two explicit execution IDs and inspect each side's `what_ran.inputs`.
+  Check `sources[].uri` or, for plain URLs with no sources, `urls` against the full prefix including the trailing slash.
+  Don't count derived data or a similarly named directory.
 
 ## The Loop
 

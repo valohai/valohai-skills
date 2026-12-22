@@ -1,6 +1,6 @@
 {
   "name": "valohai-run",
-  "description": "Start and follow Valohai executions, pipelines and tasks via the vh CLI",
+  "description": "Run and follow Valohai executions, pipelines and tasks, trace outputs and find runs by input",
   "version": "1.0.0",
   "author": { "name": "Valohai" }
 }

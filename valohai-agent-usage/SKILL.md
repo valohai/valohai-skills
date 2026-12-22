@@ -54,7 +54,8 @@ Whatever depends on local files is CLI work.
 | Explain a failed execution | `get_execution_failure_details` | `vh execution info N`, `vh execution logs N --all` |
 | Compare two executions | `compare_executions` | `vh execution info` on each, `vh execution summarize` |
 | List executions, by status, step or tags | `list_executions` | `vh execution list`, with `jq` for step and tags |
-| Find the executions that used a file as input | `find_executions_by_input` | – |
+| Trace an execution's inputs to their producers | `get_execution_inputs` (see `valohai-run`) | – |
+| Find executions that used a datum directly | `find_executions_by_input` | – |
 | Compare the metrics of many executions | – | `vh execution summarize` |
 | Stop an execution | `stop_execution` | `vh execution stop N` |
 | Download output files | – (`get_execution_report` lists them with datum URLs) | `vh execution outputs N --download DIR` |
@@ -97,7 +98,7 @@ The sign-in gives the server a Valohai token, and the tools see what that user s
 - **A pipeline** for `get_pipeline_report` is a UUID or `=42` with `project`, not execution `#42`.
 - **A project** is given in one of two ways, depending on the tool; its description says which.
   `list_steps`, `list_environments`, `start_execution`, `get_pipeline_report` and the tools that follow a run take `project`: the ID, `owner/name`, link or name.
-  `list_executions`, `find_executions_by_input`, `compare_executions` and `get_execution_failure_details` take `project_id`: the ID only.
+  `list_executions`, `find_executions_by_input`, `get_execution_inputs`, `compare_executions` and `get_execution_failure_details` take `project_id`: the ID only.
   Get the ID from `get_context` or `find_project`.
 - **The repository** is yours to read.
   Run `git remote get-url origin` and `git branch --show-current` and pass the results to `find_project`, `list_steps` and `start_execution`.
@@ -108,8 +109,10 @@ The sign-in gives the server a Valohai token, and the tools see what that user s
   `vh execution list` shows everyone's.
 - The `tags` of `list_executions` match executions that carry all of the given tags, counting the tags of their task and pipeline.
   It finds the runs tagged `agent` and `agent-<purpose>` in one call.
-- `find_executions_by_input` matches only a file given directly as `datum://<id>` or its ID.
-  It misses runs that got the file through a dataset version, an alias, a wildcard or a storage URL.
+- `get_execution_inputs` follows one step upstream, including through a dataset version.
+- `find_executions_by_input` takes a datum UUID or `datum://<UUID>`, not an alias.
+  It misses runs that got the file through a dataset, model version, wildcard, query or storage URL.
+  See `valohai-run` for checking dataset versions with `get_execution_inputs` and storage paths with `compare_executions`.
 - `start_execution` runs only commits Valohai has fetched.
   It fetches the repository first; a commit that is not pushed fails with `COMMIT_NOT_FOUND`.
   Tell the user to push, or use `vh execution run --adhoc`; do not run an older commit in its place.

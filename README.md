@@ -17,7 +17,7 @@ The skills follow the stages of an ML project.
 | Author | [`valohai-parameters`](./valohai-parameters/) | Define parameters and wire them into code with argparse + YAML |
 | Author | [`valohai-metrics`](./valohai-metrics/) | Print metrics as JSON so Valohai tracks them, and read them back |
 | Author | [`valohai-design-pipelines`](./valohai-design-pipelines/) | Analyze ML projects and design multi-step Valohai pipelines |
-| Run | [`valohai-run`](./valohai-run/) | Start, follow and stop executions, pipelines and tasks, and collect their outputs |
+| Run | [`valohai-run`](./valohai-run/) | Start, follow and stop executions, pipelines and tasks, collect outputs, trace their lineage and find runs by input |
 | Debug | [`valohai-debug`](./valohai-debug/) | Find out why an execution, pipeline or task failed, hangs or gave the wrong result |
 | Experiment | [`valohai-experiment`](./valohai-experiment/) | Run parameter sweeps, compare the metrics of many runs, and search for better parameters |
 | Evaluate | [`valohai-evaluate`](./valohai-evaluate/) | Compare models on the same test data, trace their lineage, and record the chosen one |

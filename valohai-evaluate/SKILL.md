@@ -170,7 +170,7 @@ Finding candidates by tag or task, aliases and the model catalog are CLI work.
 ## Lineage of the Winner
 
 Before promoting a model, write down where it came from.
-The training execution has it all:
+Start with the training execution:
 
 ```shell
 vh --output-format json execution info "$winner" 2>/dev/null \
@@ -179,6 +179,8 @@ vh --output-format json execution info "$winner" 2>/dev/null \
          commit: .commit.identifier, adhoc: .commit.adhoc,
          environment: .environment.slug, link: .urls.display}'
 ```
+
+To trace its inputs back to earlier runs and dataset versions, see `valohai-run`.
 
 Check two things:
 

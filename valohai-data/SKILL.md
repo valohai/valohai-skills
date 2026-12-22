@@ -41,6 +41,7 @@ vh --output-format json execution outputs 42 2>/dev/null | jq -r '.[] | [.name, 
 
 Use a `datum://` URL or an alias as an input's `default`, or pass it for one run: `vh execution run train --adhoc --dataset=datum://<id>`.
 An alias is resolved to a file when the execution is created.
+To trace a file back through the executions that produced it, or find runs by datum, dataset version or storage path, see `valohai-run`.
 
 A plain `https://` URL also works as an input.
 Whatever the source, the file lands at `/valohai/inputs/<input name>/<original file name>`.
