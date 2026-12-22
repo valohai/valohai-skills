@@ -1,0 +1,10 @@
+{
+  "name": "valohai-llm-costs",
+  "version": "1.0.0",
+  "description": "Record what LLM API calls cost with Valohai Conduit, by model and use case",
+  "author": "Valohai",
+  "license": "Apache-2.0",
+  "skills": [
+    "SKILL.md"
+  ]
+}

@@ -22,6 +22,8 @@ The skills follow the stages of an ML project.
 | Experiment | [`valohai-experiment`](./valohai-experiment/) | Run parameter sweeps, compare the metrics of many runs, and search for better parameters |
 | Evaluate | [`valohai-evaluate`](./valohai-evaluate/) | Compare models on the same test data, trace their lineage, and record the chosen one |
 | Operate | [`valohai-operate`](./valohai-operate/) | See what is running, stop and clean up runs, check usage, and manage environment variables |
+| LLM | [`valohai-llm-evaluate`](./valohai-llm-evaluate/) | Evaluate LLMs, prompts and configurations and track the results in Valohai LLM |
+| LLM | [`valohai-llm-costs`](./valohai-llm-costs/) | Record what LLM API calls cost with Valohai Conduit, by model and use case |
 | All stages | [`valohai-agent-usage`](./valohai-agent-usage/) | Choose between the Valohai MCP server and the `vh` CLI for each action, and use both unattended |
 
 ## Installation
