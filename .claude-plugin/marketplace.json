@@ -42,7 +42,7 @@
     },
     {
       "name": "valohai-run",
-      "description": "Run and follow Valohai executions, pipelines and tasks",
+      "description": "Run and follow Valohai executions, pipelines and tasks, trace outputs and find runs by input",
       "source": "./valohai-run"
     },
     {
