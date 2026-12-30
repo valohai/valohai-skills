@@ -68,6 +68,7 @@ This works with the key alone.
 A result is one evaluated case: which task it belongs to, labels to group by, and numeric metrics.
 
 ```python
+import json
 import valohai_llm
 from anthropic import Anthropic
 
@@ -77,9 +78,10 @@ CASES = [
     {"id": 2, "question": "Capital of Finland?", "expected": "Helsinki", "category": "geography"},
 ]
 
+traces = []
 for model in ["claude-haiku-4-5", "claude-sonnet-4-6"]:
     for case in CASES:
-        with valohai_llm.eval_scope():
+        with valohai_llm.eval_scope() as trace_id:
             reply = client.messages.create(
                 model=model, max_tokens=64,
                 messages=[{"role": "user", "content": case["question"]}],
@@ -92,6 +94,10 @@ for model in ["claude-haiku-4-5", "claude-sonnet-4-6"]:
                          "output_tokens": reply.usage.output_tokens},
             )
         assert posted is not None, "result was not posted: is VALOHAI_LLM_API_KEY set?"
+        traces.append(trace_id)
+
+with open("traces.json", "w") as f:
+    json.dump(traces, f)
 ```
 
 - **`task`** is a name.
@@ -105,10 +111,14 @@ for model in ["claude-haiku-4-5", "claude-sonnet-4-6"]:
 - **`eval_scope()`** marks which LLM calls belong to this result.
   Make the calls and `post_result` inside it.
   It costs nothing without Conduit and is what makes cost per result work with it.
+  It gives the trace ID that links the calls to the result: keep them, as above, to check the link after the run (see "Cost per Result").
+- **One run** is one process of the script: every result it posts carries the same run ID.
+  The task's Compare page opens on its latest run, so post every model you compare from the same run, with one script that loops over them, not one invocation per model.
+  Results from separate runs appear side by side only when the user picks "All runs".
 - **`post_result`** returns the result's `id`, `created` and `task_name`.
   It raises on a rejected key (`401`) or an unreachable server.
 
-Report to the user how many results were posted, under which task and labels, and where to look: the workspace in the web UI.
+Report to the user how many results were posted, under which task and labels, and where to look: the task's Compare page, which opens on its latest run.
 
 ### Scoring
 
@@ -148,24 +158,45 @@ python evaluate.py
 No change to the script is needed beyond `eval_scope()`.
 The HTTP libraries behind the OpenAI, Anthropic and Mistral SDKs (`httpx`, `requests`, `aiohttp`) are covered.
 
-Check the link from Conduit's side after a run, since you cannot read the costs from Valohai LLM:
+Check the link from Conduit's side after a run, since you cannot read the costs from Valohai LLM.
+Look up the trace IDs the run kept, not the calls of the last few minutes: a time window counts an earlier run's calls and misses the start of a long one.
+
+```shell
+sqlite3 -header conduit.db <<'SQL'
+WITH posted(trace) AS (SELECT value FROM json_each(readfile('traces.json'))),
+     calls AS (SELECT json_extract(vh_headers_json, '$."x-vh-trace-id"') AS trace, sent_at
+               FROM identity)
+SELECT (SELECT COUNT(*) FROM posted) AS results,
+       (SELECT COUNT(DISTINCT trace) FROM calls WHERE trace IN (SELECT trace FROM posted)) AS linked,
+       (SELECT COUNT(*) FROM calls WHERE trace IN (SELECT trace FROM posted)) AS calls,
+       (SELECT COUNT(*) FROM calls WHERE trace IN (SELECT trace FROM posted)
+                                     AND sent_at IS NOT NULL) AS sent;
+SQL
+```
+
+- `linked` lower than `results`: Conduit has no call for the rest of the results.
+  Either their calls bypassed Conduit, or `VALOHAI_LLM_PROXY_URL` does not match the address the SDK calls, so the calls arrived without a trace.
+  Host and port must be the same in both; `localhost` and `127.0.0.1` do not match each other.
+  `valohai-llm-costs` says how to confirm that calls arrive at all.
+  Fix the cause and run the evaluation again as a whole.
+  Do not measure costs in a separate run: its calls are not linked to the results already posted.
+- `calls` can be higher than `linked`: a result with a judge, a retry or several steps has several calls.
+- `sent` lower than `calls`: Conduit has not sent those calls to Valohai LLM yet, has no API key, or cannot reach it.
+  Records are sent every few seconds, so look again before deciding.
+  Tagged calls are sent even when they are not linked, so `sent` alone does not show that the link works.
+
+`task.run` (below) does not hand back trace IDs.
+For it, note the time before the run in Conduit's format, `datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")`, and count the calls stored since then:
 
 ```shell
 sqlite3 -header conduit.db "
   SELECT COUNT(*) AS calls,
          SUM(json_extract(vh_headers_json, '\$.\"x-vh-trace-id\"') IS NOT NULL) AS linked,
          SUM(sent_at IS NOT NULL) AS sent
-  FROM identity WHERE stored_at >= strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-10 minutes')"
+  FROM identity WHERE stored_at >= '2026-12-30T10:15:00.000000Z'"
 ```
 
-- `calls` lower than the calls the evaluation made: the rest bypassed Conduit.
-  Fix the base URL and run the evaluation again as a whole.
-  Do not measure costs in a separate run: its calls are not linked to the results already posted.
-- `linked` lower than `calls`: those calls were made outside `eval_scope()`, or `VALOHAI_LLM_PROXY_URL` does not match the address the SDK calls.
-  Host and port must be the same in both; `localhost` and `127.0.0.1` do not match each other.
-- `sent` at 0: Conduit has no API key, or cannot reach Valohai LLM.
-  Records are sent every few seconds, so look again before deciding.
-  Tagged calls are sent even when they are not linked, so `sent` alone does not show that the link works.
+Calls from anything else using the same Conduit in that time are counted too.
 
 ## Run a Task Defined in the UI
 
@@ -206,9 +237,12 @@ That gives it a versioned commit, versioned test data as an input, and a record 
 
 ## Edge Cases
 
-- **Rerunning a script posts the results again.**
-  Each run gets a new run ID, and results from several runs are averaged together under the same labels.
+- **Rerunning a script posts the results again, as a new run.**
+  Compare opens on the latest run, but with "All runs" picked it averages every run together under the same labels.
   Add a label that tells runs apart, such as a prompt version or a date, when the runs are not meant to be pooled.
+- **A test run after the full one hides it.**
+  Compare opens on the latest run, and results cannot be deleted with the key.
+  Try the script on a case or two before the full run, or under another task name.
 - **A `dataset` label containing `/`** is split into `dataset` and `dataset_version`.
 - **Langfuse:** when the `langfuse` package is in use, the library records each result's trace link by itself.
   Turn that off with `VALOHAI_LLM_NO_LANGFUSE_HOOK=1`, or every hook with `VALOHAI_LLM_NO_HOOKS=1`.
