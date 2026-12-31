@@ -1,0 +1,6 @@
+{
+  "name": "valohai-llm-costs",
+  "description": "Record what LLM API calls cost with Valohai Conduit, by model and use case",
+  "version": "1.0.0",
+  "author": { "name": "Valohai" }
+}

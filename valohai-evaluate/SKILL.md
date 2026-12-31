@@ -18,6 +18,7 @@ Related skills:
   Read it first.
 - `valohai-experiment`: producing the candidates.
   This skill starts where a sweep or search ends.
+- `valohai-llm-evaluate`: evaluating LLMs and prompts with Valohai LLM, which is a different product.
 - `valohai-run`: starting and waiting for the evaluation runs.
 - `valohai-metrics` and `valohai-data`: making code print metrics and read inputs.
 

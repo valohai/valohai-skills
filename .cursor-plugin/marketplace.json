@@ -15,6 +15,8 @@
     { "name": "valohai-experiment", "source": "./valohai-experiment" },
     { "name": "valohai-evaluate", "source": "./valohai-evaluate" },
     { "name": "valohai-operate", "source": "./valohai-operate" },
-    { "name": "valohai-migrate-project", "source": "./valohai-migrate-project" }
+    { "name": "valohai-migrate-project", "source": "./valohai-migrate-project" },
+    { "name": "valohai-llm-costs", "source": "./valohai-llm-costs" },
+    { "name": "valohai-llm-evaluate", "source": "./valohai-llm-evaluate" }
   ]
 }
